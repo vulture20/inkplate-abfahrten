@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Inkplate Abfahrten</title>
+<style>
+:root{color-scheme:dark;--bg:#12151c;--card:#1b202a;--line:#323a49;--text:#eef1f7;--dim:#9aa4b8;--accent:#2dd4bf;--bad:#ff8080}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,sans-serif}
+main{max-width:640px;margin:auto;padding:24px 16px 96px}
+h1{font-size:22px;margin:0}
+h2{font-size:17px;margin:0 0 14px}
+h2::after{content:"";display:block;width:36px;height:3px;border-radius:2px;background:var(--accent);margin-top:4px}
+section{background:var(--card);border-radius:12px;padding:18px;margin-top:16px}
+p{margin:0 0 12px}.dim{color:var(--dim);font-size:14px}
+label{display:block;font-size:14px;color:var(--dim);margin:12px 0 4px}
+input,select{width:100%;font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 11px}
+button{font:inherit;color:var(--text);background:none;border:1px solid var(--line);border-radius:8px;padding:9px 14px;cursor:pointer;white-space:nowrap}
+button.main{background:var(--accent);border-color:var(--accent);color:#06251f;font-weight:600}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.row{display:flex;gap:8px}.row>input{flex:1;min-width:0}
+.item{display:flex;align-items:center;gap:8px;padding:10px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+.item b{flex:1 1 180px;font-weight:600;overflow-wrap:anywhere}
+.item label{display:flex;align-items:center;gap:6px;margin:0}.item input{width:70px}
+.hits button{display:block;width:100%;text-align:left;white-space:normal;margin-top:6px}
+.hits small{color:var(--dim);display:block}
+.grid{display:grid;gap:0 12px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.bar{position:fixed;inset:auto 0 0;background:var(--card);border-top:1px solid var(--line);padding:12px 16px}
+.bar div{max-width:608px;margin:auto;display:flex;align-items:center;gap:12px;justify-content:space-between}
+.bad{color:var(--bad)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>Inkplate Abfahrten</h1>
+<p class="dim" id="status">Lade …</p>
+
+<div id="config" hidden>
+<section>
+<h2>Haltestellen</h2>
+<div id="stops"></div>
+<form class="row" id="stopForm"><input id="stopQuery" aria-label="Haltestelle suchen" placeholder="Name mit Ort, z. B. Berlin Hauptbahnhof"><button>Suchen</button></form>
+<div class="hits" id="stopHits" aria-live="polite"></div>
+</section>
+
+<section>
+<h2>Wetter</h2>
+<div id="weather"></div>
+<form class="row" id="placeForm"><input id="placeQuery" aria-label="Ort suchen" placeholder="Stadt oder Ort"><button>Suchen</button></form>
+<div class="hits" id="placeHits" aria-live="polite"></div>
+</section>
+
+<section>
+<h2>Aktualisierung und Gerät</h2>
+<div class="grid">
+<div><label for="departureSeconds">Abfahrten alle (Sekunden)</label><input id="departureSeconds" type="number" min="30" max="600"></div>
+<div><label for="weatherMinutes">Wetter alle (Minuten)</label><input id="weatherMinutes" type="number" min="5" max="120"></div>
+<div><label for="fullMinutes">Kompletter Bildaufbau alle (Minuten)</label><input id="fullMinutes" type="number" min="5" max="120"></div>
+<div><label for="host">Gerätename (.local)</label><input id="host" maxlength="32" autocapitalize="off" spellcheck="false"></div>
+</div>
+</section>
+
+<section>
+<h2>Displaytest</h2>
+<p class="dim">Zeigt Graustufen und zählt daneben 20 partielle Updates hoch. Dauert etwa 90 Sekunden.</p>
+<button id="test">Test starten</button> <span id="testMsg" class="dim" aria-live="polite"></span>
+</section>
+</div>
+
+<section>
+<h2>WLAN</h2>
+<form id="wifiForm">
+<label for="ssid">Netzwerk</label>
+<div class="row"><input id="ssid" list="networks" maxlength="32" autocapitalize="off" spellcheck="false" required><button type="button" id="scan">Suchen</button></div>
+<datalist id="networks"></datalist>
+<div class="hits" id="scanHits" aria-live="polite"></div>
+<label for="password">Passwort</label>
+<input id="password" type="password" maxlength="64" autocomplete="off">
+<p></p>
+<button class="main">Verbinden</button> <span id="wifiMsg" aria-live="polite"></span>
+</form>
+</section>
+</main>
+
+<div class="bar" id="bar" hidden><div><span id="saveMsg" aria-live="polite"></span><button class="main" id="save">Speichern</button></div></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const numbers = ["departureSeconds", "weatherMinutes", "fullMinutes"];
+let settings;
+
+async function api(path, body) {
+  let r;
+  try {
+    r = await fetch("/api/" + path, body && {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+  } catch { throw new Error("Gerät nicht erreichbar"); }
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || "Fehler " + r.status);
+  return data;
+}
+function el(tag, text, props) {
+  const e = Object.assign(document.createElement(tag), props);
+  if (text != null) e.textContent = text;
+  return e;
+}
+function say(id, text, bad) { $(id).textContent = text; $(id).className = bad ? "bad" : "dim"; }
+function dirty() { say("saveMsg", "Nicht gespeicherte Änderungen"); }
+
+function render() {
+  $("stops").replaceChildren(...settings.stops.map((s, i) => {
+    const row = el("div", null, {className: "item"});
+    const walk = el("input", null, {type: "number", min: 0, max: 30, value: s.walk});
+    walk.oninput = () => { s.walk = +walk.value; dirty(); };
+    const label = el("label", "Fußweg");
+    label.append(walk, "min");
+    const up = el("button", "↑", {type: "button", disabled: i === 0, ariaLabel: s.name + " nach vorn"});
+    up.onclick = () => { settings.stops.splice(i - 1, 0, settings.stops.splice(i, 1)[0]); dirty(); render(); };
+    const del = el("button", "Entfernen", {type: "button", ariaLabel: s.name + " entfernen"});
+    del.onclick = () => { settings.stops.splice(i, 1); dirty(); render(); };
+    row.append(el("b", s.name), label, up, del);
+    return row;
+  }));
+  if (!settings.stops.length) $("stops").append(el("p", "Noch keine Haltestelle ausgewählt. Bis zu 3 sind möglich.", {className: "dim"}));
+  $("stopForm").hidden = settings.stops.length >= 3;
+  $("weather").replaceChildren(el("p", settings.weather ? settings.weather.name : "Noch kein Ort ausgewählt.", {className: settings.weather ? "" : "dim"}));
+}
+
+function search(form, input, hits, type, pick) {
+  $(form).onsubmit = async e => {
+    e.preventDefault();
+    const box = $(hits), button = $(form).querySelector("button");
+    button.disabled = true;
+    box.replaceChildren(el("p", "Suche …", {className: "dim"}));
+    try {
+      const {results} = await api("search?type=" + type + "&q=" + encodeURIComponent($(input).value.trim()));
+      box.replaceChildren(...results.map(r => {
+        const b = el("button", r.name, {type: "button"});
+        if (r.area) b.append(el("small", r.area));
+        b.onclick = () => { pick(r); box.replaceChildren(); $(input).value = ""; dirty(); render(); };
+        return b;
+      }));
+      if (!results.length) box.append(el("p", "Nichts gefunden.", {className: "dim"}));
+    } catch (err) { box.replaceChildren(el("p", err.message, {className: "bad"})); }
+    button.disabled = false;
+  };
+}
+search("stopForm", "stopQuery", "stopHits", "stop", r => {
+  if (settings.stops.length < 3 && !settings.stops.some(s => s.id === r.id)) settings.stops.push({id: r.id, name: r.name, walk: 0});
+});
+search("placeForm", "placeQuery", "placeHits", "place", r => settings.weather = {name: r.name, lat: r.lat, lon: r.lon});
+
+$("save").onclick = async () => {
+  for (const n of numbers) settings[n] = +$(n).value;
+  settings.host = $("host").value.trim().toLowerCase();
+  $("save").disabled = true;
+  try {
+    const r = await api("settings", settings);
+    say("saveMsg", r.restart ? "Gespeichert. Neustart, dann http://" + settings.host + ".local öffnen." : "Gespeichert");
+  } catch (err) { say("saveMsg", err.message, true); }
+  $("save").disabled = false;
+};
+$("test").onclick = async () => {
+  try { await api("test", {}); say("testMsg", "Läuft auf dem Display"); }
+  catch (err) { say("testMsg", err.message, true); }
+};
+$("scan").onclick = async () => {
+  const box = $("scanHits");
+  $("scan").disabled = true;
+  box.replaceChildren(el("p", "Suche …", {className: "dim"}));
+  try {
+    let r, tries = 0;
+    while ((r = await api("scan")).running) {
+      if (++tries > 15) throw new Error("Suche dauert zu lange. Du kannst den Namen auch eintippen.");
+      await new Promise(f => setTimeout(f, 1000));
+    }
+    box.replaceChildren(...r.networks.map(n => {
+      const b = el("button", n.ssid, {type: "button"});
+      b.append(el("small", (n.open ? "offen" : "gesichert") + " · " + n.rssi + " dBm"));
+      b.onclick = () => { $("ssid").value = n.ssid; box.replaceChildren(); $("password").focus(); };
+      return b;
+    }));
+    if (!r.networks.length) box.append(el("p", "Kein WLAN gefunden.", {className: "dim"}));
+  } catch (err) { box.replaceChildren(el("p", err.message, {className: "bad"})); }
+  $("scan").disabled = false;
+};
+$("wifiForm").onsubmit = async e => {
+  e.preventDefault();
+  try {
+    await api("wifi", {ssid: $("ssid").value, password: $("password").value});
+    say("wifiMsg", "Gespeichert. Das Gerät startet neu und zeigt seine Adresse auf dem Display.");
+  } catch (err) { say("wifiMsg", err.message, true); }
+};
+
+(async () => {
+  try {
+    const s = await api("status");
+    $("ssid").value = s.ssid;
+    if (s.portal) {
+      say("status", s.error || "Wähle dein WLAN, damit das Gerät Abfahrten und Wetter laden kann.", !!s.error);
+      return;
+    }
+    say("status", s.ssid + " · " + s.ip + " · " + s.host + ".local · Version " + s.version);
+    settings = await api("settings");
+    for (const n of [...numbers, "host"]) { $(n).value = settings[n]; $(n).oninput = dirty; }
+    render();
+    $("config").hidden = $("bar").hidden = false;
+  } catch (err) { say("status", err.message, true); }
+})();
+</script>
+</body>
+</html>

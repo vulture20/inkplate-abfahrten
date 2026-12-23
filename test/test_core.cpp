@@ -1,0 +1,45 @@
+// Prüft die Teile ohne Hardwarebezug auf dem PC.
+#undef NDEBUG
+#include <assert.h>
+#include <math.h>
+#include <stdio.h>
+
+#include "../src/canvas.h"
+#include "../src/fonts_data.h"
+#include "../src/settings.h"
+
+int main() {
+    Settings s;
+    s.host = "flur-display";
+    s.stops = {{"de-DELFI_de:11000:900003201", "Köln \"Dom\"/Hbf", 4}};
+    s.weather = {"Köln", 50.9375, 6.9603};
+    s.departureSeconds = 90;
+    Settings r;
+    assert(fromJson(toJson(s), r).empty());
+    assert(r.host == s.host && r.stops.size() == 1 && r.stops[0].id == s.stops[0].id);
+    assert(r.stops[0].name == s.stops[0].name && r.stops[0].walk == 4);
+    assert(r.weather.name == "Köln" && fabs(r.weather.lon - 6.9603) < 1e-6 && r.departureSeconds == 90);
+
+    // Leere Einstellungen ergeben Standardwerte
+    Settings d;
+    assert(fromJson("{}", d).empty() && d.host == "inkplate" && d.fullMinutes == 20);
+
+    // Fehler lassen die alten Werte stehen
+    for (const char *bad :
+         {"", "[]", "{", R"({"host":"Mein Gerät"})", R"({"host":""})", R"({"host":5})",
+          R"({"departureSeconds":5})", R"({"weatherMinutes":"x"})", R"({"stops":[{"id":"a"}]})",
+          R"({"stops":[{"id":"a","name":"b","walk":31}]})",
+          R"({"stops":[{"id":"a","name":"b"},{"id":"a","name":"b"},{"id":"a","name":"b"},{"id":"a","name":"b"}]})",
+          R"({"weather":{"name":"X","lat":95,"lon":1}})", R"({"weather":{"name":"X"}})"}) {
+        if (fromJson(bad, r).empty()) {
+            printf("angenommen: %s\n", bad);
+            return 1;
+        }
+        assert(r.host == "flur-display");
+    }
+
+    assert(urlEncode("Köln Hbf/1") == "K%C3%B6ln%20Hbf%2F1");
+    assert(Canvas::textWidth(kBold134, "11:11") == Canvas::textWidth(kBold134, "20:48"));
+    assert(Canvas::textWidth(kText21, "ö") > 0 && Canvas::textWidth(kText21, "\xff") > 0);
+    puts("Alle Tests bestanden");
+}

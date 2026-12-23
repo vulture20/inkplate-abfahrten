@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Tests und Vorschaubilder
+        run: |
+          git clone -q --depth 1 -b v7.4.3 https://github.com/bblanchon/ArduinoJson "$RUNNER_TEMP/json"
+          mkdir -p build
+          flags="-std=c++17 -Wall -Wextra -Werror -I$RUNNER_TEMP/json/src"
+          g++ $flags -o build/test test/test_core.cpp src/settings.cpp src/canvas.cpp
+          build/test
+          g++ $flags -o build/preview test/preview.cpp src/settings.cpp src/screens.cpp src/canvas.cpp
+          build/preview build
+
+  firmware:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: pip install platformio
+      - run: pio run -e inkplate10v2 -e inkplate10
+      - name: Firmware sammeln
+        run: |
+          mkdir firmware
+          for env in inkplate10v2 inkplate10; do
+            cp ".pio/build/$env/firmware.factory.bin" "firmware/$env.bin"
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: firmware
+          path: firmware
