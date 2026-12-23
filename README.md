@@ -84,7 +84,7 @@ python3 tools/make_fonts.py        # src/fonts_data.* neu erzeugen (Pillow)
 die Bildschirme auf dem PC. Die Aufrufe stehen in `.github/workflows/ci.yml`.
 
 Neue Version veröffentlichen: Nummer in `platformio.ini` und Eintrag in
-`CHANGELOG.md` anpassen, dann einen Tag wie `v0.2.0` pushen. Der Rest läuft
+`CHANGELOG.md` anpassen und auf `main` pushen. Tag und Release entstehen dann
 automatisch.
 
 ## Daten und Lizenz

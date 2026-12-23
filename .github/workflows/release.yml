@@ -1,34 +1,51 @@
 name: Release
 
-# Ein Tag wie v0.2.0 baut die Firmware und veröffentlicht sie als Release.
-# Die Versionsnummer muss vorher in platformio.ini und CHANGELOG.md stehen.
+# Steht in platformio.ini eine Version, zu der es noch kein Release gibt, baut
+# dieser Ablauf die Firmware und veröffentlicht sie samt Tag (z. B. v0.2.0).
 on:
   push:
-    tags: ['v*']
+    branches: [main]
 
 permissions:
   contents: write
 
+concurrency: release
+
 jobs:
   release:
     runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - name: Version prüfen und Beschreibung zusammenstellen
+        id: version
         run: |
-          version="${GITHUB_REF_NAME#v}"
-          grep -qF "FIRMWARE_VERSION=\\\"$version\\\"" platformio.ini || { echo "::error::platformio.ini nennt eine andere Version"; exit 1; }
+          version=$(sed -n 's/.*FIRMWARE_VERSION=\\"\([0-9.]*\)\\".*/\1/p' platformio.ini)
+          test -n "$version" || { echo "::error::Keine Version in platformio.ini"; exit 1; }
+          if git rev-parse -q --verify "refs/tags/v$version"; then
+            echo "Version $version ist schon veröffentlicht"
+            exit 0
+          fi
           awk -v v="$version" '/^## /{p=($2==v);next} p' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
           grep -q . "$RUNNER_TEMP/notes.md" || { echo "::error::CHANGELOG.md hat keinen Eintrag für $version"; exit 1; }
           cat .github/release-installation.md >> "$RUNNER_TEMP/notes.md"
+          echo "new=$version" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-python@v6
+        if: steps.version.outputs.new
         with:
           python-version: '3.13'
-      - run: pip install platformio
-      - run: pio run -e inkplate10v2 -e inkplate10
+      - name: Firmware bauen
+        if: steps.version.outputs.new
+        run: |
+          pip install platformio
+          pio run -e inkplate10v2 -e inkplate10
       - name: Release veröffentlichen
+        if: steps.version.outputs.new
         env:
-          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.new }}
         run: |
           mkdir firmware
           for env in inkplate10v2 inkplate10; do
@@ -36,5 +53,5 @@ jobs:
             cp ".pio/build/$env/firmware.bin" "firmware/$env-update.bin"
           done
           (cd firmware && sha256sum *.bin > SHA256SUMS.txt)
-          gh release create "$GITHUB_REF_NAME" firmware/* --verify-tag \
-            --title "Version ${GITHUB_REF_NAME#v}" --notes-file "$RUNNER_TEMP/notes.md"
+          gh release create "v$VERSION" firmware/* --target "$GITHUB_SHA" \
+            --title "Version $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
