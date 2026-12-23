@@ -7,10 +7,12 @@ class Fetcher {
   public:
     void begin(const Settings &s);
     void configure(const Settings &s);  // neue Einstellungen, sofort neu laden
+    void refresh();                     // gleiche Einstellungen, sofort neu laden
     void setOnline(bool online);
     // Kopiert den aktuellen Stand
     void read(DashboardView &v);
-    // true, sobald jede Quelle einmal geantwortet hat oder gescheitert ist
+    // true, sobald nach configure() oder refresh() jede Quelle geantwortet hat
+    // oder gescheitert ist
     bool ready();
 
   private:

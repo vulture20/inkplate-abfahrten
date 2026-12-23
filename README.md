@@ -36,9 +36,18 @@ Die Dateien gibt es unter
 3. Als Adresse `0x0` eintragen, die Datei wählen und **Program** klicken.
 4. Danach die Inkplate neu starten.
 
-Diese Dateien löschen gespeicherte Einstellungen. Zum Aktualisieren die Datei
-mit der Endung `-update.bin` an Adresse `0x10000` flashen, dann bleiben die
-Einstellungen erhalten.
+Diese Dateien löschen gespeicherte Einstellungen.
+
+### Aktualisieren
+
+Ab Version 0.3.0 auf der Webseite unter **Update** die passende `-update.bin`
+hochladen. Die Einstellungen bleiben erhalten. Dateien für die andere
+Gerätevariante lehnt das Gerät ab. Startet die neue Version nicht richtig, kehrt
+es beim nächsten Neustart zur alten zurück.
+
+Von 0.1.0 oder 0.2.0 aus die `-update.bin` einmal per USB an Adresse `0x10000`
+flashen. Nach einem Update über die Webseite wirkt dieser Weg nicht mehr
+zuverlässig, dann per USB nur die vollständige Datei an `0x0` verwenden.
 
 ## Einrichtung
 
@@ -50,8 +59,21 @@ Einstellungen erhalten.
    `http://inkplate.local`.
 
 Ist das WLAN später nicht erreichbar, öffnet das Gerät wieder sein eigenes und
-versucht es nebenher weiter. Die Webseite hat kein Passwort: Wer im selben WLAN
-ist, kann die Einstellungen ändern.
+versucht es nebenher weiter. Ohne Passwortschutz kann jeder im selben
+WLAN die Einstellungen ändern und Updates hochladen.
+
+### Passwortschutz
+
+Lässt sich auf der Webseite ein- und ausschalten und gilt für die ganze Seite.
+Die Übertragung ist nicht verschlüsselt (HTTP). Passwort vergessen: Das WLAN
+kurz abschalten. Nach etwa 2 Minuten öffnet das Gerät sein eigenes WLAN, und
+dort geht das Zurücksetzen auf Werkseinstellungen ohne Anmeldung.
+
+## Fehlersuche
+
+Unter **Protokoll** steht auf der Webseite jeder Abruf mit Dauer, Größe und
+genauer Fehlerursache. Es liegt nur im Arbeitsspeicher und enthält keine
+Passwörter, aber WLAN-Name und Haltestellen.
 
 ## Werkseinstellungen
 

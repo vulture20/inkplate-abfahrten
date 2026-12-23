@@ -37,6 +37,10 @@ WifiLogin loadWifi() { return {get("ssid"), get("password")}; }
 
 bool saveWifi(const WifiLogin &w) { return put("password", w.password) && put("ssid", w.ssid); }
 
+std::string loadAuth() { return get("auth"); }
+
+bool saveAuth(const std::string &value) { return put("auth", value); }
+
 bool factoryReset() {
     // Den ganzen Speicherbereich löschen, damit auch Reste früherer Firmware
     // (z. B. deren WLAN-Zugang) verschwinden

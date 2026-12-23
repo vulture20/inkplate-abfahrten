@@ -4,6 +4,8 @@
 #include <ESPmDNS.h>
 #include <WiFi.h>
 
+#include "log.h"
+
 static constexpr uint32_t kConnectTimeout = 30000;
 static constexpr uint32_t kLostTimeout = 120000;
 static constexpr uint32_t kRetryInterval = 60000;
@@ -15,6 +17,13 @@ void Net::begin(const std::string &host) {
     portalPassword_ = ::portalPassword();
     WiFi.persistent(false);
     WiFi.setHostname(host_.c_str());
+    WiFi.onEvent(
+        [](arduino_event_id_t, arduino_event_info_t info) {
+            logLine("WLAN getrennt: %s",
+                    WiFi.disconnectReasonName(
+                        static_cast<wifi_err_reason_t>(info.wifi_sta_disconnected.reason)));
+        },
+        ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
     if (login_.ssid.empty()) {
         startPortal();
     } else {
@@ -66,6 +75,7 @@ void Net::startPortal() {
     WiFi.softAP(portalSsid().c_str(), portalPassword_.c_str());
     dns.start(53, "*", WiFi.softAPIP());
     retry_ = millis();
+    logLine("Eigenes WLAN %s geöffnet", portalSsid().c_str());
     set(State::Portal);
 }
 
@@ -80,6 +90,8 @@ void Net::online() {
     MDNS.end();
     if (MDNS.begin(host_.c_str())) MDNS.addService("http", "tcp", 80);
     configTzTime("CET-1CEST,M3.5.0,M10.5.0/3", "de.pool.ntp.org", "pool.ntp.org");
+    logLine("WLAN verbunden: %s, %s, %d dBm, Kanal %d", login_.ssid.c_str(),
+            WiFi.localIP().toString().c_str(), WiFi.RSSI(), WiFi.channel());
     set(State::Online);
 }
 

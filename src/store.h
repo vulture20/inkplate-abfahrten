@@ -11,6 +11,10 @@ struct WifiLogin {
 WifiLogin loadWifi();
 bool saveWifi(const WifiLogin &w);
 
+// Passwort-Hash der Webseite, siehe auth.h
+std::string loadAuth();
+bool saveAuth(const std::string &value);
+
 // Löscht alles Gespeicherte: Einstellungen, WLAN-Zugang, eigenes Passwort
 bool factoryReset();
 

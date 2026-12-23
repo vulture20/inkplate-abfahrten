@@ -11,7 +11,7 @@ static Settings settings;
 static std::vector<StopBoard> boards;
 static Weather weather;
 static uint32_t version = 0;
-static bool online = false, roundDone = false;
+static bool online = false, roundDone = false, force = false;
 
 static constexpr time_t kValidTime = 1700000000;  // vorher ist die Uhr nicht gestellt
 static constexpr uint32_t kRetryWeather = 60000;
@@ -28,6 +28,12 @@ void Fetcher::configure(const Settings &s) {
     weather = Weather();
     roundDone = false;
     version++;
+}
+
+void Fetcher::refresh() {
+    std::lock_guard<std::mutex> g(lock);
+    force = true;
+    roundDone = false;
 }
 
 void Fetcher::setOnline(bool on) {
@@ -88,20 +94,23 @@ void Fetcher::fetchWeather(uint32_t v) {
 }
 
 void Fetcher::run() {
-    uint32_t seen = 0, lastStops = 0, lastWeather = 0;
+    uint32_t seen = 0, lastStops = 0, lastWeather = 0, closedStops = 0, closedWeather = 0;
     bool weatherOk = false;
     for (;;) {
         delay(250);
         const time_t now = time(nullptr);
         Settings s;
         uint32_t v;
+        bool forced;
         {
             std::lock_guard<std::mutex> g(lock);
             if (!online || now < kValidTime) continue;
+            forced = force;
+            force = false;
             s = settings;
             v = version;
         }
-        const bool fresh = v != seen;
+        const bool fresh = forced || v != seen;
         seen = v;
         // Kurz vor dem Minutenwechsel laden, damit die Anzeige aktuell umspringt
         if (fresh || (now % 60 >= 45 && millis() - lastStops >= (s.departureSeconds - 30) * 1000UL)) {
@@ -115,7 +124,13 @@ void Fetcher::run() {
             std::lock_guard<std::mutex> g(lock);
             weatherOk = weather.error.empty();
         }
+        // Verbindung zwischen den Runden nicht offen halten
+        if (lastStops != closedStops || lastWeather != closedWeather) {
+            closedStops = lastStops;
+            closedWeather = lastWeather;
+            httpsClose();
+        }
         std::lock_guard<std::mutex> g(lock);
-        if (v == version) roundDone = true;
+        if (v == version && !force) roundDone = true;
     }
 }

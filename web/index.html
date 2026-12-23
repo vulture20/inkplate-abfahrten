@@ -28,6 +28,11 @@ button:disabled{opacity:.5;cursor:default}
 .hits button{display:block;width:100%;text-align:left;white-space:normal;margin-top:6px}
 .hits small{color:var(--dim);display:block}
 .grid{display:grid;gap:0 12px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+pre{margin:12px 0 0;padding:12px;background:var(--bg);border:1px solid var(--line);border-radius:8px;font-size:12px;line-height:1.5;max-height:360px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 8px}
+.check{display:flex;align-items:center;gap:8px;color:var(--text);font-size:16px}.check input{width:18px;height:18px}
+progress{width:100%;margin-top:12px;accent-color:var(--accent)}
+a{color:var(--accent)}
 .bar{position:fixed;inset:auto 0 0;background:var(--card);border-top:1px solid var(--line);padding:12px 16px}
 .bar div{max-width:608px;margin:auto;display:flex;align-items:center;gap:12px;justify-content:space-between}
 .bad{color:var(--bad)}
@@ -39,7 +44,23 @@ button:disabled{opacity:.5;cursor:default}
 <h1>Inkplate Abfahrten</h1>
 <p class="dim" id="status">Lade …</p>
 
+<section id="login" hidden>
+<h2>Anmelden</h2>
+<form id="loginForm">
+<label for="loginPassword">Passwort</label>
+<div class="row"><input id="loginPassword" type="password" maxlength="64" autocomplete="current-password" required><button class="main">Anmelden</button></div>
+<p id="loginMsg" aria-live="polite"></p>
+</form>
+</section>
+
 <div id="config" hidden>
+<section>
+<h2>Jetzt aktualisieren</h2>
+<div id="sources"></div>
+<div class="actions"><button id="refresh">Daten jetzt laden</button><button id="redraw">Bild neu aufbauen</button></div>
+<span id="refreshMsg" class="dim" aria-live="polite"></span>
+</section>
+
 <section>
 <h2>Haltestellen</h2>
 <div id="stops"></div>
@@ -69,9 +90,38 @@ button:disabled{opacity:.5;cursor:default}
 <p class="dim">Zeigt Graustufen und zählt daneben 20 partielle Updates hoch. Dauert etwa 90 Sekunden.</p>
 <button id="test">Test starten</button> <span id="testMsg" class="dim" aria-live="polite"></span>
 </section>
-</div>
 
 <section>
+<h2>Passwortschutz</h2>
+<form id="passForm">
+<label class="check"><input type="checkbox" id="passOn"> Webseite mit Passwort schützen</label>
+<div id="passFields"><label for="pass">Neues Passwort (mindestens 8 Zeichen)</label>
+<input id="pass" type="password" minlength="8" maxlength="64" autocomplete="new-password"></div>
+<p class="dim">Gilt für die ganze Seite samt Updates. Die Übertragung im WLAN ist nicht verschlüsselt, nimm daher ein eigenes Passwort nur für dieses Gerät.</p>
+<button>Übernehmen</button> <span id="passMsg" aria-live="polite"></span>
+</form>
+</section>
+
+<section>
+<h2>Update</h2>
+<p class="dim">Installiert ist Version <span id="version"></span>. Lade <b id="fileName"></b> aus den <a href="https://github.com/vulture20/inkplate-abfahrten/releases/latest" target="_blank" rel="noopener">Releases</a> und wähle die Datei hier aus. Die Einstellungen bleiben erhalten.</p>
+<form id="updateForm">
+<input id="file" type="file" accept=".bin" aria-label="Update-Datei" required>
+<progress id="progress" max="100" value="0" hidden></progress>
+<p></p>
+<button>Installieren</button> <span id="updateMsg" aria-live="polite"></span>
+</form>
+</section>
+
+<section>
+<h2>Protokoll</h2>
+<div class="actions"><button id="logLoad">Protokoll anzeigen</button><button id="logSave" hidden>Herunterladen</button></div>
+<p class="dim">Enthält WLAN-Name, IP-Adresse und deine Haltestellen, aber keine Passwörter. Nach einem Neustart ist es leer.</p>
+<pre id="log" tabindex="0" hidden></pre>
+</section>
+</div>
+
+<section id="wifi" hidden>
 <h2>WLAN</h2>
 <form id="wifiForm">
 <label for="ssid">Netzwerk</label>
@@ -85,7 +135,7 @@ button:disabled{opacity:.5;cursor:default}
 </form>
 </section>
 
-<section>
+<section id="factory" hidden>
 <h2>Werkseinstellungen</h2>
 <p class="dim">Löscht die komplette Konfiguration: WLAN-Zugang, Haltestellen, Wetterort und alle anderen Einstellungen. Danach startet das Gerät neu und öffnet wieder sein eigenes WLAN zur Einrichtung.</p>
 <button id="reset">Zurücksetzen …</button>
@@ -107,6 +157,7 @@ async function api(path, body) {
     r = await fetch("/api/" + path, body && {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
   } catch { throw new Error("Gerät nicht erreichbar"); }
   const data = await r.json().catch(() => ({}));
+  if (r.status === 401) showLogin();
   if (!r.ok) throw new Error(data.error || "Fehler " + r.status);
   return data;
 }
@@ -213,21 +264,127 @@ $("wifiForm").onsubmit = async e => {
   } catch (err) { say("wifiMsg", err.message, true); }
 };
 
-(async () => {
+function showLogin() {
+  for (const id of ["config", "bar", "wifi", "factory"]) $(id).hidden = true;
+  $("login").hidden = false;
+  say("status", "Diese Seite ist mit einem Passwort geschützt.");
+  $("loginPassword").focus();
+}
+$("loginForm").onsubmit = async e => {
+  e.preventDefault();
+  try {
+    await api("login", {password: $("loginPassword").value});
+    $("loginPassword").value = "";
+    say("loginMsg", "");
+    start();
+  } catch (err) { say("loginMsg", err.message, true); }
+};
+
+function showSources(s) {
+  $("sources").replaceChildren(...s.sources.map(x => {
+    const row = el("div", null, {className: "item"});
+    row.append(el("b", x.name), el("span", x.error || (x.updated ? "Stand " + x.updated : "Wird geladen …"), {className: x.error ? "bad" : "dim"}));
+    return row;
+  }));
+}
+$("refresh").onclick = async () => {
+  $("refresh").disabled = true;
+  try {
+    const before = JSON.stringify((await api("status")).sources);
+    await api("refresh", {});
+    say("refreshMsg", "Lade Daten …");
+    let s;
+    for (let i = 0; i < 20; i++) {
+      await new Promise(f => setTimeout(f, 1500));
+      showSources(s = await api("status"));
+      if (JSON.stringify(s.sources) !== before && s.sources.every(x => x.updated || x.error)) break;
+    }
+    say("refreshMsg", s.sources.some(x => x.error) ? "Nicht alles geladen. Einzelheiten stehen im Protokoll." : "Geladen. Das Bild baut sich gleich neu auf.");
+    if (!$("log").hidden) loadLog();
+  } catch (err) { say("refreshMsg", err.message, true); }
+  $("refresh").disabled = false;
+};
+$("redraw").onclick = async () => {
+  try { await api("redraw", {}); say("refreshMsg", "Das Bild wird neu aufgebaut."); }
+  catch (err) { say("refreshMsg", err.message, true); }
+};
+
+const passFields = () => { $("passFields").hidden = !$("passOn").checked; $("pass").required = $("passOn").checked; };
+$("passOn").onchange = passFields;
+$("passForm").onsubmit = async e => {
+  e.preventDefault();
+  try {
+    await api("password", {enabled: $("passOn").checked, password: $("pass").value});
+    $("pass").value = "";
+    say("passMsg", $("passOn").checked ? "Passwortschutz ist an" : "Passwortschutz ist aus");
+  } catch (err) { say("passMsg", err.message, true); }
+};
+
+$("updateForm").onsubmit = e => {
+  e.preventDefault();
+  const x = new XMLHttpRequest(), button = $("updateForm").querySelector("button"), bar = $("progress");
+  const done = (text, bad) => { say("updateMsg", text, bad); button.disabled = !bad; bar.hidden = true; };
+  x.open("POST", "/api/update");
+  x.setRequestHeader("Content-Type", "application/octet-stream");
+  x.upload.onprogress = p => { bar.value = p.loaded / p.total * 100; };
+  x.onload = () => {
+    if (x.status === 200) {
+      done("Installiert. Das Gerät startet neu, die Seite lädt in 25 Sekunden neu.");
+      setTimeout(() => location.reload(), 25000);
+    } else {
+      let message = "Fehler " + x.status;
+      try { message = JSON.parse(x.responseText).error; } catch {}
+      done(message, true);
+      if (x.status === 401) showLogin();
+    }
+  };
+  x.onerror = () => done("Übertragung abgebrochen. Die alte Version läuft weiter.", true);
+  button.disabled = true;
+  bar.hidden = false;
+  say("updateMsg", "Wird übertragen …");
+  x.send($("file").files[0]);
+};
+
+async function loadLog() {
+  const r = await fetch("/api/log");
+  if (r.status === 401) return showLogin();
+  const box = $("log");
+  box.textContent = await r.text() || "Noch leer";
+  box.hidden = $("logSave").hidden = false;
+  box.scrollTop = box.scrollHeight;
+  $("logLoad").textContent = "Neu laden";
+}
+$("logLoad").onclick = () => loadLog().catch(() => { $("log").hidden = false; $("log").textContent = "Gerät nicht erreichbar"; });
+$("logSave").onclick = () => {
+  const a = el("a", null, {href: URL.createObjectURL(new Blob([$("log").textContent], {type: "text/plain"})), download: "inkplate-protokoll.txt"});
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+
+async function start() {
   try {
     const s = await api("status");
-    $("ssid").value = s.ssid;
+    if (s.locked && !s.portal) return showLogin();
+    $("login").hidden = true;
+    $("wifi").hidden = $("factory").hidden = false;
+    $("ssid").value = s.ssid || "";
     if (s.portal) {
       say("status", s.error || "Wähle dein WLAN, damit das Gerät Abfahrten und Wetter laden kann.", !!s.error);
       return;
     }
     say("status", s.ssid + " · " + s.ip + " · " + s.host + ".local · Version " + s.version);
+    showSources(s);
+    $("version").textContent = s.version;
+    $("fileName").textContent = s.variant + "-update.bin";
+    $("passOn").checked = s.protected;
+    passFields();
     settings = await api("settings");
     for (const n of [...numbers, "host"]) { $(n).value = settings[n]; $(n).oninput = dirty; }
     render();
     $("config").hidden = $("bar").hidden = false;
-  } catch (err) { say("status", err.message, true); }
-})();
+  } catch (err) { if ($("login").hidden) say("status", err.message, true); }
+}
+start();
 </script>
 </body>
 </html>
