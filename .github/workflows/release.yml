@@ -1,0 +1,40 @@
+name: Release
+
+# Ein Tag wie v0.2.0 baut die Firmware und veröffentlicht sie als Release.
+# Die Versionsnummer muss vorher in platformio.ini und CHANGELOG.md stehen.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Version prüfen und Beschreibung zusammenstellen
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          grep -qF "FIRMWARE_VERSION=\\\"$version\\\"" platformio.ini || { echo "::error::platformio.ini nennt eine andere Version"; exit 1; }
+          awk -v v="$version" '/^## /{p=($2==v);next} p' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          grep -q . "$RUNNER_TEMP/notes.md" || { echo "::error::CHANGELOG.md hat keinen Eintrag für $version"; exit 1; }
+          cat .github/release-installation.md >> "$RUNNER_TEMP/notes.md"
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: pip install platformio
+      - run: pio run -e inkplate10v2 -e inkplate10
+      - name: Release veröffentlichen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir firmware
+          for env in inkplate10v2 inkplate10; do
+            cp ".pio/build/$env/firmware.factory.bin" "firmware/$env.bin"
+            cp ".pio/build/$env/firmware.bin" "firmware/$env-update.bin"
+          done
+          (cd firmware && sha256sum *.bin > SHA256SUMS.txt)
+          gh release create "$GITHUB_REF_NAME" firmware/* --verify-tag \
+            --title "Version ${GITHUB_REF_NAME#v}" --notes-file "$RUNNER_TEMP/notes.md"

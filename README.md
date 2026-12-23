@@ -27,7 +27,8 @@ Es gibt zwei Varianten der Inkplate 10:
 | von Soldered | `inkplate10v2.bin` |
 | älter, von e-radionica | `inkplate10.bin` |
 
-Beide liegen jedem Lauf unter **Actions** als Artefakt `firmware` bei.
+Die Dateien gibt es unter
+[Releases](https://github.com/vulture20/inkplate-abfahrten/releases/latest).
 
 1. Inkplate per USB anschließen und einschalten.
 2. In Chrome oder Edge <https://espressif.github.io/esptool-js/> öffnen, auf
@@ -81,6 +82,10 @@ python3 tools/make_fonts.py        # src/fonts_data.* neu erzeugen (Pillow)
 
 `test/test_core.cpp` prüft die Teile ohne Hardware, `test/preview.cpp` zeichnet
 die Bildschirme auf dem PC. Die Aufrufe stehen in `.github/workflows/ci.yml`.
+
+Neue Version veröffentlichen: Nummer in `platformio.ini` und Eintrag in
+`CHANGELOG.md` anpassen, dann einen Tag wie `v0.2.0` pushen. Der Rest läuft
+automatisch.
 
 ## Daten und Lizenz
 
