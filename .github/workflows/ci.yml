@@ -19,10 +19,10 @@ jobs:
           git clone -q --depth 1 -b v7.4.3 https://github.com/bblanchon/ArduinoJson "$RUNNER_TEMP/json"
           mkdir -p build
           flags="-std=c++17 -Wall -Wextra -Werror -I$RUNNER_TEMP/json/src"
-          g++ $flags -o build/test test/test_core.cpp src/settings.cpp src/canvas.cpp
+          g++ $flags -o build/test test/test_core.cpp src/settings.cpp src/canvas.cpp src/fonts_data.cpp src/data.cpp
           build/test
-          g++ $flags -o build/preview test/preview.cpp src/settings.cpp src/screens.cpp src/canvas.cpp
-          build/preview build
+          g++ $flags -o build/preview test/preview.cpp src/settings.cpp src/screens.cpp src/canvas.cpp src/fonts_data.cpp src/data.cpp src/dashboard.cpp src/icons.cpp
+          build/preview build test/beispiel
 
   firmware:
     runs-on: ubuntu-latest
@@ -38,6 +38,7 @@ jobs:
           mkdir firmware
           for env in inkplate10v2 inkplate10; do
             cp ".pio/build/$env/firmware.factory.bin" "firmware/$env.bin"
+            cp ".pio/build/$env/firmware.bin" "firmware/$env-update.bin"
           done
       - uses: actions/upload-artifact@v7
         with:

@@ -1,6 +1,7 @@
 #include "store.h"
 
 #include <Preferences.h>
+#include <nvs_flash.h>
 
 static const char *kSpace = "abfahrten";
 
@@ -35,6 +36,13 @@ bool saveSettings(const Settings &s) { return put("settings", toJson(s)); }
 WifiLogin loadWifi() { return {get("ssid"), get("password")}; }
 
 bool saveWifi(const WifiLogin &w) { return put("password", w.password) && put("ssid", w.ssid); }
+
+bool factoryReset() {
+    // Den ganzen Speicherbereich löschen, damit auch Reste früherer Firmware
+    // (z. B. deren WLAN-Zugang) verschwinden
+    nvs_flash_deinit();
+    return nvs_flash_erase() == ESP_OK;
+}
 
 std::string portalPassword() {
     std::string pw = get("portal");

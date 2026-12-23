@@ -107,6 +107,13 @@ static void handleWifi() {
     restartSoon();
 }
 
+static void handleReset() {
+    if (!isJsonPost()) return;
+    if (!factoryReset()) return sendError(500, "Zurücksetzen fehlgeschlagen");
+    sendOk();
+    restartSoon();
+}
+
 static void handleSearch() {
     const std::string q = server.arg("q").c_str();
     if (q.size() < 2 || q.size() > 100) return sendError(400, "Bitte mindestens 2 Zeichen eingeben");
@@ -166,6 +173,7 @@ void webBegin(Net &n, Settings &s, std::function<void()> onSettings, std::functi
     server.on("/api/settings", HTTP_POST, handleSaveSettings);
     server.on("/api/scan", HTTP_GET, handleScan);
     server.on("/api/wifi", HTTP_POST, handleWifi);
+    server.on("/api/reset", HTTP_POST, handleReset);
     server.on("/api/search", HTTP_GET, handleSearch);
     server.on("/api/test", HTTP_POST, [] {
         if (!isJsonPost()) return;

@@ -4,12 +4,17 @@
 #include <WiFi.h>
 #include <WiFiClientSecure.h>
 
+#include <mutex>
+
 // Mozilla-Zertifikate, die der Arduino-Kern mitbringt
 extern const uint8_t caStart[] asm("_binary_x509_crt_bundle_start");
 extern const uint8_t caEnd[] asm("_binary_x509_crt_bundle_end");
 
 std::string getJson(const std::string &url, const JsonDocument &filter, JsonDocument &out) {
     if (WiFi.status() != WL_CONNECTED) return "Kein Internet";
+    // Eine verschlüsselte Verbindung braucht viel Speicher, daher nur eine zugleich
+    static std::mutex one;
+    std::lock_guard<std::mutex> guard(one);
     WiFiClientSecure client;
     client.setCACertBundle(caStart, caEnd - caStart);
     HTTPClient http;

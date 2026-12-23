@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Rastert Inter in die Größen des Layouts und schreibt src/fonts_data.h.
+"""Rastert Inter in die Größen des Layouts und schreibt src/fonts_data.cpp und .h.
 
 Jedes Pixel hat 2 Bit (0 = leer, 3 = voll). Aufruf: python3 tools/make_fonts.py
 Benötigt Pillow.
@@ -19,6 +19,7 @@ FONTS = [
     ("kText15", "Medium", 15, TEXT),
     ("kText18", "Medium", 18, TEXT),
     ("kText21", "Medium", 21, TEXT),
+    ("kBold15", "SemiBold", 15, TEXT),
     ("kBold20", "SemiBold", 20, TEXT),
     ("kBold25", "SemiBold", 25, TEXT),
     ("kBold29", "SemiBold", 29, TEXT),
@@ -30,7 +31,8 @@ FONTS = [
 def main():
     out = ["// Erzeugt von tools/make_fonts.py. Nicht von Hand ändern.",
            "// Schrift: Inter, SIL Open Font License 1.1 (fonts/OFL.txt).",
-           "#pragma once", '#include "font.h"', ""]
+           '#include "fonts_data.h"', ""]
+    header = out[:2] + ["#pragma once", '#include "font.h"', ""]
     total = 0
     for name, weight, size, chars in FONTS:
         font = ImageFont.truetype(str(ROOT / f"fonts/Inter-{weight}.otf"), size,
@@ -64,10 +66,12 @@ def main():
         out.append(f"static const Glyph {name}Glyphs[] = {{")
         out += ["{%d,%d,%d,%d,%d,%d,%d}," % g for g in glyphs]
         out.append("};")
-        out.append(f"static const Font {name} = {{{name}Data, {name}Glyphs, "
+        out.append(f"const Font {name} = {{{name}Data, {name}Glyphs, "
                    f"{len(glyphs)}, {ascent}, {descent}}};\n")
+        header.append(f"extern const Font {name};")
         total += len(data) + 12 * len(glyphs)
-    (ROOT / "src/fonts_data.h").write_text("\n".join(out), encoding="utf-8")
+    (ROOT / "src/fonts_data.cpp").write_text("\n".join(out), encoding="utf-8")
+    (ROOT / "src/fonts_data.h").write_text("\n".join(header) + "\n", encoding="utf-8")
     print(f"{total / 1024:.0f} KiB Schriftdaten")
 
 

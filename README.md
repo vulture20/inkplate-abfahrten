@@ -5,18 +5,18 @@ das Wetter samt Vorhersage und die Uhrzeit. Eingerichtet wird alles über eine
 Webseite auf dem Gerät. Das Aussehen folgt den Plugins von
 [G19Screen](https://github.com/vulture20/G19Screen).
 
-![Entwurf mit Beispieldaten](docs/entwurf.png)
+![Entwurf mit Beispieldaten](docs/tafel.png)
 
-*Entwurf mit Beispieldaten, noch kein Foto vom Gerät.*
+*Vom PC gezeichnetes Bild mit Beispieldaten, noch kein Foto vom Gerät.*
 
 ## Stand
 
 | Schritt | Inhalt | Stand |
 |---|---|---|
 | 1 | Layout | fertig |
-| 2 | WLAN-Einrichtung, mDNS, Webseite, Displaytest | gebaut, noch nicht auf dem Gerät getestet |
-| 3 | Abfahrten, Wetter und Uhrzeit auf dem Display | offen |
-| 4 | Test und Feinschliff | offen |
+| 2 | WLAN-Einrichtung, mDNS, Webseite, Displaytest | fertig, Displaytest auf dem Gerät bestanden |
+| 3 | Abfahrten, Wetter und Uhrzeit auf dem Display, Werkseinstellungen | gebaut, noch nicht auf dem Gerät getestet |
+| 4 | Test und Feinschliff | läuft |
 
 ## Installation
 
@@ -35,8 +35,9 @@ Beide liegen jedem Lauf unter **Actions** als Artefakt `firmware` bei.
 3. Als Adresse `0x0` eintragen, die Datei wählen und **Program** klicken.
 4. Danach die Inkplate neu starten.
 
-Achtung: Diese Dateien löschen gespeicherte Einstellungen. Mit PlatformIO
-(`pio run -e inkplate10v2 -t upload`) bleiben sie erhalten.
+Diese Dateien löschen gespeicherte Einstellungen. Zum Aktualisieren die Datei
+mit der Endung `-update.bin` an Adresse `0x10000` flashen, dann bleiben die
+Einstellungen erhalten.
 
 ## Einrichtung
 
@@ -51,18 +52,31 @@ Ist das WLAN später nicht erreichbar, öffnet das Gerät wieder sein eigenes un
 versucht es nebenher weiter. Die Webseite hat kein Passwort: Wer im selben WLAN
 ist, kann die Einstellungen ändern.
 
+## Werkseinstellungen
+
+**Zurücksetzen** ganz unten auf der Webseite löscht nach einer Rückfrage die
+komplette Konfiguration samt WLAN-Zugang. Danach startet das Gerät neu und
+öffnet wieder sein eigenes WLAN, zum Beispiel für die Einrichtung an einem
+anderen Ort.
+
+## Anzeige
+
+Uhr und Abfahrten wechseln jede Minute. Das Wetter erscheint beim kompletten
+Bildaufbau (alle 20 Minuten, einstellbar). Fällt ein Dienst aus, bleiben die
+letzten Abfahrten stehen, und nach 5 Minuten steht „Stand hh:mm“ daneben.
+
 ## Displaymodi
 
 Die Inkplate-Bibliothek kann partielle Updates nur in Schwarzweiß. `src/panel.cpp`
 kombiniert beides: ein kompletter Bildaufbau in 8 Graustufen, danach partielle
 Updates nur für die Bereiche mit Uhr und Abfahrten. Ob die Graustufen dabei
-sauber stehen bleiben, zeigt der **Displaytest** auf der Webseite.
+sauber stehen bleiben, prüft der **Displaytest** auf der Webseite.
 
 ## Entwicklung
 
 ```sh
 pio run -e inkplate10v2            # Firmware bauen
-python3 tools/make_fonts.py        # src/fonts_data.h neu erzeugen (Pillow)
+python3 tools/make_fonts.py        # src/fonts_data.* neu erzeugen (Pillow)
 ```
 
 `test/test_core.cpp` prüft die Teile ohne Hardware, `test/preview.cpp` zeichnet

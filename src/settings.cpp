@@ -71,7 +71,9 @@ std::string fromJson(const std::string &json, Settings &out) {
     }
 
     if (!readRange(doc["departureSeconds"], 30, 600, s.departureSeconds))
-        return "Abfahrten: alle 30 bis 600 Sekunden";
+        return "Abfahrten: alle 60 bis 600 Sekunden";
+    // Version 0.1.0 erlaubte ab 30 s, die Anzeige wechselt aber nur jede Minute
+    if (s.departureSeconds < 60) s.departureSeconds = 60;
     if (!readRange(doc["weatherMinutes"], 5, 120, s.weatherMinutes))
         return "Wetter: alle 5 bis 120 Minuten";
     if (!readRange(doc["fullMinutes"], 5, 120, s.fullMinutes))

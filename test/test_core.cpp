@@ -5,6 +5,7 @@
 #include <stdio.h>
 
 #include "../src/canvas.h"
+#include "../src/data.h"
 #include "../src/fonts_data.h"
 #include "../src/settings.h"
 
@@ -41,5 +42,27 @@ int main() {
     assert(urlEncode("Köln Hbf/1") == "K%C3%B6ln%20Hbf%2F1");
     assert(Canvas::textWidth(kBold134, "11:11") == Canvas::textWidth(kBold134, "20:48"));
     assert(Canvas::textWidth(kText21, "ö") > 0 && Canvas::textWidth(kText21, "\xff") > 0);
+    // Abfahrten: Dopplung aus zwei Quellen, Verspätung, Gleiswechsel, Ausfall
+    JsonDocument doc;
+    assert(!deserializeJson(doc, R"json({"stopTimes":[
+      {"place":{"departure":"2026-12-23T10:47:00Z","scheduledDeparture":"2026-12-23T10:47:00Z"},"mode":"REGIONAL_RAIL","realTime":false,"headsign":"Nauen, Bahnhof","displayName":"RB10 (62062)","routeShortName":"RB10"},
+      {"place":{"departure":"2026-12-23T10:49:00Z","scheduledDeparture":"2026-12-23T10:47:00Z","track":"3","scheduledTrack":"2"},"mode":"REGIONAL_RAIL","realTime":true,"headsign":"Nauen","displayName":"RB10"},
+      {"place":{"scheduledDeparture":"2026-12-23T10:50:00Z","track":"2 (U5)"},"mode":"SUBWAY","realTime":false,"headsign":"U Hönow (Berlin)","routeShortName":"U5","tripCancelled":true},
+      {"place":{},"mode":"BUS","headsign":"ohne Zeit"}]})json", DeserializationOption::Filter(departuresFilter())));
+    const auto deps = parseDepartures(doc);
+    assert(deps.size() == 2);
+    assert(deps[0].line == "RB10" && deps[0].headsign == "Nauen" && deps[0].delay == 2);
+    assert(deps[0].track == "3" && deps[0].plannedTrack == "2" && !deps[0].cancelled);
+    assert(deps[1].line == "U5" && deps[1].headsign == "Hönow" && deps[1].cancelled);
+    assert(deps[1].track == "2" && deps[1].when == 1798023000);
+    assert(formatUtc(parseTime("2028-02-29T23:59:58Z")) == "2028-02-29T23:59:58Z");
+    assert(parseTime("quatsch") == 0 && parseTime(nullptr) == 0);
+    assert(shortName("S Potsdam Hauptbahnhof") == "Potsdam Hbf");
+    assert(shortName("Frankfurt (Oder)") == "Frankfurt (Oder)" && shortName("Ulm") == "Ulm");
+
+    JsonDocument none;
+    Weather w;
+    assert(!parseWeather(none, w) && parseDepartures(none).empty());
+
     puts("Alle Tests bestanden");
 }

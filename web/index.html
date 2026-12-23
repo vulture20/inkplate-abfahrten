@@ -18,6 +18,7 @@ label{display:block;font-size:14px;color:var(--dim);margin:12px 0 4px}
 input,select{width:100%;font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 11px}
 button{font:inherit;color:var(--text);background:none;border:1px solid var(--line);border-radius:8px;padding:9px 14px;cursor:pointer;white-space:nowrap}
 button.main{background:var(--accent);border-color:var(--accent);color:#06251f;font-weight:600}
+button.danger{border-color:var(--bad);color:var(--bad)}
 button:disabled{opacity:.5;cursor:default}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .row{display:flex;gap:8px}.row>input{flex:1;min-width:0}
@@ -56,7 +57,7 @@ button:disabled{opacity:.5;cursor:default}
 <section>
 <h2>Aktualisierung und Gerät</h2>
 <div class="grid">
-<div><label for="departureSeconds">Abfahrten alle (Sekunden)</label><input id="departureSeconds" type="number" min="30" max="600"></div>
+<div><label for="departureSeconds">Abfahrten alle (Sekunden)</label><input id="departureSeconds" type="number" min="60" max="600" step="60"></div>
 <div><label for="weatherMinutes">Wetter alle (Minuten)</label><input id="weatherMinutes" type="number" min="5" max="120"></div>
 <div><label for="fullMinutes">Kompletter Bildaufbau alle (Minuten)</label><input id="fullMinutes" type="number" min="5" max="120"></div>
 <div><label for="host">Gerätename (.local)</label><input id="host" maxlength="32" autocapitalize="off" spellcheck="false"></div>
@@ -82,6 +83,14 @@ button:disabled{opacity:.5;cursor:default}
 <p></p>
 <button class="main">Verbinden</button> <span id="wifiMsg" aria-live="polite"></span>
 </form>
+</section>
+
+<section>
+<h2>Werkseinstellungen</h2>
+<p class="dim">Löscht die komplette Konfiguration: WLAN-Zugang, Haltestellen, Wetterort und alle anderen Einstellungen. Danach startet das Gerät neu und öffnet wieder sein eigenes WLAN zur Einrichtung.</p>
+<button id="reset">Zurücksetzen …</button>
+<div id="resetAsk" hidden><p><b>Wirklich alles löschen?</b> Das lässt sich nicht rückgängig machen.</p><button id="resetYes" class="danger">Alles löschen</button> <button id="resetNo">Abbrechen</button></div>
+<span id="resetMsg" aria-live="polite"></span>
 </section>
 </main>
 
@@ -185,6 +194,16 @@ $("scan").onclick = async () => {
     if (!r.networks.length) box.append(el("p", "Kein WLAN gefunden.", {className: "dim"}));
   } catch (err) { box.replaceChildren(el("p", err.message, {className: "bad"})); }
   $("scan").disabled = false;
+};
+const askReset = ask => { $("resetAsk").hidden = !ask; $("reset").hidden = ask; };
+$("reset").onclick = () => { askReset(true); $("resetNo").focus(); };
+$("resetNo").onclick = () => { askReset(false); $("reset").focus(); };
+$("resetYes").onclick = async () => {
+  try {
+    await api("reset", {});
+    $("resetAsk").hidden = true;
+    say("resetMsg", "Alles gelöscht. Das Gerät startet neu, die weiteren Schritte stehen auf dem Display.");
+  } catch (err) { say("resetMsg", err.message, true); }
 };
 $("wifiForm").onsubmit = async e => {
   e.preventDefault();
