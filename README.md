@@ -7,16 +7,7 @@ Webseite auf dem Gerät. Das Aussehen folgt den Plugins von
 
 ![Entwurf mit Beispieldaten](docs/tafel.png)
 
-*Vom PC gezeichnetes Bild mit Beispieldaten, noch kein Foto vom Gerät.*
-
-## Stand
-
-| Schritt | Inhalt | Stand |
-|---|---|---|
-| 1 | Layout | fertig |
-| 2 | WLAN-Einrichtung, mDNS, Webseite, Displaytest | fertig, Displaytest auf dem Gerät bestanden |
-| 3 | Abfahrten, Wetter und Uhrzeit auf dem Display, Werkseinstellungen | gebaut, noch nicht auf dem Gerät getestet |
-| 4 | Test und Feinschliff | läuft |
+*Vom PC gezeichnetes Bild mit Beispieldaten.*
 
 ## Installation
 
